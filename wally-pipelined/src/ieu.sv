@@ -28,9 +28,8 @@
 module ieu (
   input  logic            clk, reset,
   output logic [1:0]      MemRWM,
-  output logic [7:0]      ByteMaskM,
-  output logic [`XLEN-1:0] ALUResultM, WriteDataM,
-  input  logic [`XLEN-1:0] ReadDataM,
+  output logic [`XLEN-1:0] DataAdrM, WriteDataFullM,
+  input  logic [`XLEN-1:0] ReadDataExtM,
   input  logic            DataAccessFaultM,
   input  logic [1:0]      ForwardAE, ForwardBE,
   input  logic            StallD, FlushD, FlushE, FlushM, FlushW,
@@ -45,9 +44,6 @@ module ieu (
   input  logic [31:0] InstrD,
   input  logic [`XLEN-1:0] PCE, PCLinkW,
   input  logic [`XLEN-1:0] CSRReadValM,
-  input   logic [`XLEN-1:0] PrivilegedNextPCM, // *** eventually move to ifu
-  output logic LoadMisalignedFaultM, LoadAccessFaultM, // *** eventually move these to the memory interface, along with memdp
-  output logic StoreMisalignedFaultM, StoreAccessFaultM,
   input logic        IllegalIEUInstrFaultD, 
   output logic       IllegalBaseInstrFaultD,
   output logic [4:0] Rs1D, Rs2D, Rs1E, Rs2E, RdE, RdM, RdW,
