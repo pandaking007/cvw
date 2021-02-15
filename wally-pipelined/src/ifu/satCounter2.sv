@@ -29,7 +29,6 @@
 
 module satCounter2
   (input logic BrDir,
-   input logic Decr,
    input logic [1:0] OldState,
    output logic [1:0] NewState
    );

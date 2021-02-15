@@ -30,14 +30,24 @@
 module twoBitPredictor
   #(parameter int Depth = 10
     )
-  (input clk,
-   input [`XLEN-1:0] LookUpPC,
-   output [1:0]      Prediction,
+  (input logic clk,
+   input logic [`XLEN-1:0] LookUpPC,
+   output logic [1:0] 	   Prediction,
    // update
-   input [`XLEN-1:0] UpdatePC,
-   input 	     UpdateEN,
-   input [1:0] 	     UpdatePrediction
+   input logic [`XLEN-1:0] UpdatePC,
+   input logic 		   UpdateEN,
+   input logic [1:0] 	   UpdatePrediction
    );
+
+  logic [Depth-1:0] 	   LookUpPCIndex, UpdatePCIndex;
+
+  // hashing function for indexing the PC
+  // We have Depth bits to index, but XLEN bits as the input.
+  // bit 0 is always 0, bit 1 is 0 if using 4 byte instructions, but is not always 0 if
+  // using compressed instructions.  XOR bit 1 with the MSB of index.
+  assign UpdatePCIndex = {UpdatePC[Depth+1] ^ UpdatePC[1], UpdatePC[Depth:2]};
+  assign LookUpPCIndex = {LookUpPC[Depth+1] ^ LookUpPC[1], LookUpPC[Depth:2]};  
+
 
   SRAM2P1R1W #(Depth, 2) memory(.clk(clk),
 				.RA1(LookUpPC),
@@ -45,7 +55,8 @@ module twoBitPredictor
 				.REN1(1'b1),
 				.WA1(UpdatePC),
 				.WD1(UpdatePrediction),
-				.WEN1(UpdateEN));
+				.WEN1(UpdateEN),
+				.BitWEN1(2'b11));
 
   // need to forward when updating to the same address as reading.
   assign Prediction = (UpdatePC == LookUpPC) ? UpdatePrediction : PredictionMemory;
