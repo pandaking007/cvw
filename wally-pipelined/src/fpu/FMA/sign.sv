@@ -43,6 +43,7 @@ module sign(xsign, ysign, zsign, negsum0, negsum1, bs, ps, killprod, rm, overflo
 	wire					infsign;     	// sign if result= Inf 
 	reg						negsum;         // negate result of adder 
 	reg						selsum1;     	// select +1 mode from compound adder 
+logic tmp;
 
 	// Compute sign of product 
 
@@ -89,6 +90,7 @@ module sign(xsign, ysign, zsign, negsum0, negsum1, bs, ps, killprod, rm, overflo
 	assign zerosign = (~invz && killprod) ? zsign : rm;
 	assign infsign = zinf ? zsign : psign; //KEP 210112 keep the correct sign when result is infinity
 	//assign infsign = xinf ? (yinf ? psign : xsign) : yinf ? ysign : zsign;//original
+	assign tmp = invalid ? 0 : (inf ? infsign :(sumzero ? zerosign : psign ^ negsum));
 	assign wsign = invalid ? 0 : (inf ? infsign :(sumzero ? zerosign : psign ^ negsum));
 
 endmodule

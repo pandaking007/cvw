@@ -9,7 +9,7 @@
 
 /////////////////////////////////////////////////////////////////////////////
 module flag(xnan, ynan, znan, xinf, yinf, zinf, prodof, sumof, sumuf,
-			 psign,  zsign, xzero, yzero, v[1:0],
+			 psign,  zsign, xzero, yzero, vbits,
 			 inf, nan, invalid, overflow, underflow, inexact);
 /////////////////////////////////////////////////////////////////////////////
 
@@ -26,7 +26,7 @@ module flag(xnan, ynan, znan, xinf, yinf, zinf, prodof, sumof, sumuf,
 	input				zsign; 		// Sign of z
 	input				xzero;		// x = 0
 	input				yzero;		// y = 0
-	input     	[1:0]  		v;		// R and S bits of result
+	input     	[1:0]  		vbits;		// R and S bits of result
 	output				inf;		// Some	source is Inf
 	output				nan;		// Some	source is NaN
 	output				invalid;	// Result is invalid	
@@ -81,6 +81,6 @@ module flag(xnan, ynan, znan, xinf, yinf, zinf, prodof, sumof, sumuf,
 	//   2) Addition  inexact
 	// One of these cases occurred if the R or S bit is set
 
-	assign inexact = (v[0] || v[1]  || suminf) && ~(inf || nan);
+	assign inexact = (vbits[0] || vbits[1]  || suminf) && ~(inf || nan);
 
 endmodule

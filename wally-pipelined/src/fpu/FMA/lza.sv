@@ -9,10 +9,10 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////// 
-module lop(sum, normcnt, sumzero); 
+module lza(sum, normcnt, sumzero); 
 /////////////////////////////////////////////////////////////////////////////
  
-	input     	[157:0]  	sum;            // sum
+	input     	[163:0]  	sum;            // sum
 	output     	[8:0]		normcnt;		// normalization shift count
 	output     		  		sumzero;		// sum = 0
 
@@ -30,7 +30,7 @@ module lop(sum, normcnt, sumzero);
 	always @ ( sum)
 		begin
 			i =   0;
-			while (~sum[157-i] && i < 157) i = i+1;  // search for leading one 
+			while (~sum[108-i] && i < 108) i = i+1;  // search for leading one 
 			normcnt = i;    // compute shift count
 	end
 

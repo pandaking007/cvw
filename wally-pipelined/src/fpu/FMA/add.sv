@@ -11,19 +11,19 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////
-module add(r[105:0], s[105:0], t[157:0], sum[157:0],
+module add(r, s, t, sum,
 		   negsum, invz, selsum1, killprod, negsum0, negsum1, proddenorm);
 ////////////////////////////////////////////////////////////////////////////////
 
 	input 		[105:0]		r;     			// partial product 1
 	input 		[105:0]		s;              // partial product 2
-	input 		[157:0]		t;             	// aligned addend 
+	input 		[163:0]		t;             	// aligned addend 
 	input					invz;       	// invert addend
 	input 					selsum1;    	// select +1 mode of compound adder 
 	input					killprod;    	// z >> product
 	input					negsum;      	// Negate sum 
 	input 					proddenorm;
-	output		[157:0]		sum;         	// sum
+	output		[163:0]		sum;         	// sum
 	output					negsum0;     	// sum was negative in +0 mode
 	output					negsum1;     	// sum was negative in +1 mode 
 
@@ -31,13 +31,14 @@ module add(r[105:0], s[105:0], t[157:0], sum[157:0],
 
 	wire		[105:0]		r2;				// partial product possibly zeroed out
 	wire		[105:0]		s2;				// partial product possibly zeroed out
-	wire		[157:0]		t2;				// addend after inversion if necessary
-	wire		[157:0] 	sum0;			// sum of compound adder +0 mode
-	wire		[157:0] 	sum1;			// sum of compound adder +1 mode
+	wire		[163:0]		t2;				// addend after inversion if necessary
+	wire		[163:0] 	sum0;			// sum of compound adder +0 mode
+	wire		[163:0] 	sum1;			// sum of compound adder +1 mode
+	wire		[163:0] 	prodshifted;			// sum of compound adder +1 mode
 
 	// Invert addend if z's sign is diffrent from the product's sign
 
-	assign t2 = invz ? -t : t;
+	assign t2 = invz ? ~t : t;
 	
 	// Zero out product if Z >> product or product really should be zero
 
@@ -46,9 +47,9 @@ module add(r[105:0], s[105:0], t[157:0], sum[157:0],
 
 	// Compound adder
 	// Consists of 3:2 CSA followed by long compound CPA
-
-	assign sum0 = {52'b0, r2} + {52'b0, s2} + t2 + 158'b0;
-	assign sum1 = {52'b0, r2} + {52'b0, s2} + t2 + 158'b1;
+	assign prodshifted = {56'b0, r2, 2'b0} + {56'b0, s2, 2'b0};
+	assign sum0 = prodshifted + t2 + 158'b0;
+	assign sum1 = prodshifted + t2 + 158'b1;
 	
 	// Check sign bits in +0/1 modes 
 	assign negsum0 = sum0[157];
@@ -56,6 +57,6 @@ module add(r[105:0], s[105:0], t[157:0], sum[157:0],
 
 	// Mux proper result (+Oil mode and inversion) using 4:1 mux
  
-	assign sum = selsum1 ? (negsum ? ~sum1 : sum1) : (negsum ? ~sum0 : sum0);
+	assign sum = selsum1 ? (negsum ? -sum1 : sum1) : (negsum ? -sum0 : sum0);
 	
 endmodule

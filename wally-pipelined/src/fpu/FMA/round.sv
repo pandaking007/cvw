@@ -13,15 +13,13 @@
 /////////////////////////////////////////////////////////////////////////////
 
 /////////////////////////////////////////////////////////////////////////////
-module round(v[53:0], earlyres[51:0], earlyressel, rz, rn, rp, rm, wsign,
+module round(v, rz, rn, rp, rm, wsign,
 			  invalid, overflow, underflow, inf, nan, xnan, ynan, znan, 
-			  x[51:0], y[51:0], z[51:0],
-			  w[51:0], postnormalize, infinity, specialsel);
+			  xman, yman, zman,
+			  wman, infinity, specialsel);
 /////////////////////////////////////////////////////////////////////////////
 
 	input		[53:0]		v;		// normalized sum, R, S bits
-	input		[51:0]		earlyres;	// result from other FPU blocks
-	input 				earlyressel; 	// use result from other FPU blocks
 	input				rz;		// Round toward zero
 	input				rn;		// Round toward	nearest
 	input				rp;		// Round toward	plus infinity
@@ -35,11 +33,11 @@ module round(v[53:0], earlyres[51:0], earlyressel, rz, rn, rp, rm, wsign,
 	input				xnan;		// X is NaN
 	input				ynan;		// Y is NaN
 	input				znan;		// Z is NaN
-	input		[51:0]		x;		// Input X
-	input		[51:0]		y;		// Input Y
-	input		[51:0]		z;		// Input Z
-	output		[51:0]		w; 		// rounded result of FMAC
-	output				postnormalize; 	// Right shift 1 for post-rounding norm
+	input		[51:0]		xman;		// Input X
+	input		[51:0]		yman;		// Input Y
+	input		[51:0]		zman;		// Input Z
+	output		[51:0]		wman; 		// rounded result of FMAC
+	//output				postnormalize; 	// Right shift 1 for post-rounding norm
 	output				infinity;    	// Generate infinity on overflow
 	output				specialsel;  	// Select special result
 
@@ -64,7 +62,7 @@ module round(v[53:0], earlyres[51:0], earlyressel, rz, rn, rp, rm, wsign,
 	// Determine if postnormalization is necessary
 	// Predicted by all bits =1 before round +1
 
-	assign postnormalize = &(v[53:2]) && plus1;
+	//assign postnormalize = &(v[53:2]) && plus1;
 
 	// Determine special result in event of of selection of a result from
 	// another FPU functional unit,  infinity, NAN,  or underflow
@@ -74,10 +72,9 @@ module round(v[53:0], earlyres[51:0], earlyressel, rz, rn, rp, rm, wsign,
 	// inputs to the wide muxes can be combined at the expense of more
 	// complicated non-critical control in the circuit implementation.
 
-	assign specialsel = earlyressel || overflow || underflow || invalid ||
+	assign specialsel =  overflow || underflow || invalid ||
 							nan || inf;
-	assign specialres = earlyressel ? earlyres : 
-						 invalid | nan ? nanres : //KEP added nan
+	assign specialres = invalid | nan ? nanres : //KEP added nan
 						 overflow ? infinityres : 
 						 inf ? 52'b0 :
 						underflow ? 52'b0 : 52'bx;  // default to undefined 
@@ -98,14 +95,14 @@ module round(v[53:0], earlyres[51:0], earlyressel, rz, rn, rp, rm, wsign,
 	// "If two or more inputs are NaN, then the payload of the resulting NaN should be 
 	// identical to the payload of one of the input NaNs if representable in the destination
 	// format. This standard does not specify which of the input NaNs will provide the payload."
-	assign nanres = xnan ? {1'b1, x[50:0]}: (ynan ? {1'b1, y[50:0]} : (znan ? {1'b1, z[50:0]} : {1'b1, 51'b0}));// KEP 210112 add the 1 to make NaNs quiet
+	assign nanres = xnan ? {1'b1, xman[50:0]}: (ynan ? {1'b1, yman[50:0]} : (znan ? {1'b1, zman[50:0]} : {1'b1, 51'b0}));// KEP 210112 add the 1 to make NaNs quiet
 
 	// Select result with 4:1 mux
 	// If the sum is zero and we round up,  there is a special case in
 	// which we produce a massive loss of significance and trap to software.
 	// It is handled in the exception unit. 
 
-	assign w = specialsel ? specialres : (plus1 ? v1[51:0] : v[53:2]);
+	assign wman = specialsel ? specialres : (plus1 ? v1[51:0] : v[53:2]);
 	
 endmodule
 
