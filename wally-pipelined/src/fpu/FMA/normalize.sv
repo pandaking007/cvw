@@ -14,21 +14,30 @@
 /////////////////////////////////////////////////////////////////////////////
 
 /////////////////////////////////////////////////////////////////////////////
-module normalize(sum[157:0], normcnt, sumzero, bs, ps, denorm0, zdenorm, v[53:0]); 
+module normalize(sum, zexp, normcnt, ae, aligncnt, sumshift, sumzero, bs, ps, denorm0, zdenorm, de0, resultdenorm, v); 
 /////////////////////////////////////////////////////////////////////////////
-	input     	[157:0]  	sum;            // sum
+	input     	[163:0]  	sum;            // sum
+	input     	[62:52]  	zexp;            // sum
 	input		[8:0] 		normcnt;     	// normalization shift count
+	input		[12:0] 		ae;     	// normalization shift count
+	input		[11:0] 		aligncnt;     	// normalization shift count
+	input		[8:0] 		sumshift;     	// normalization shift count
 	input				sumzero;	// sum is zero
 	input				bs;		// sticky bit for addend
 	input				ps;		// sticky bit for product
 	input				denorm0;	// exponent = -1023
 	input                  		zdenorm;        // Input Z is denormalized
+	output		[12:0]		de0;
+	output                  	resultdenorm;        // Input Z is denormalized
 	output		[53:0]		v;		// normalized sum, R, S bits
 
 	// Internal nodes
 
 	reg       	[53:0]     	v;           	// normalized sum, R, S bits 
-	wire       	[157:0]  	sumshifted;     // shifted sum
+	logic                  	resultdenorm;        // Input Z is denormalized
+	logic 		[12:0]	de0;
+	logic       	[163:0]  	sumshifted;     // shifted sum
+logic tmp;
 
 	// When the sum is zero,  normalization does not apply and only the
 	// sticky bit must be computed.  Otherwise,  the sum is right-shifted
@@ -41,23 +50,33 @@ module normalize(sum[157:0], normcnt, sumzero, bs, ps, denorm0, zdenorm, v[53:0]
 	// The sticky bit calculation is actually built into the shifter and
 	// does not require a true subtraction shown in the model.
  
-	always @(sum or normcnt or sumzero or bs or ps or sumshifted or denorm0)
+	assign tmp = ($signed(ae-normcnt+2) >= $signed(-1022));
+	always @(sum or normcnt or sumshift or ae or aligncnt)
 		begin
-			if (sumzero)  begin            // special case
-				v[53:1] = 0;
-				v[0] =  ps ||  bs ;
+			if ($signed(aligncnt)<=$signed(2))  begin            // special case
+				if ($signed(ae-normcnt+2) >= $signed(-1022)) begin
+					sumshifted = sum << (55+normcnt);
+					v = sumshifted[157:104];
+					resultdenorm = 0;
+					de0 = ae-normcnt+2;
+				end else begin
+					sumshifted = sum << (1079+ae);
+					v = sumshifted[157:104];
+					resultdenorm = 1;
+					de0 = 0;
+				end
+
 			end else begin                 // extract normalized bits
-				v[53:3] = sumshifted[156:106];
-				// KEP prevent plus1 in round.v when z is denormalized.
-				v[2] = sumshifted[105] || sumshifted[106] && denorm0 && ~zdenorm; 
-				v[1] = sumshifted[104] || sumshifted[105] && denorm0 && ~zdenorm;
-				v[0] = |(sumshifted[103:0]) || ps || bs;
+				sumshifted = sum << sumshift;
+				v = sumshifted[157:104];
+				resultdenorm = 0;
+				de0 = zexp;
 		end 
 	end
 
 
 	// shift sum left by normcnt,  filling the right with zeros 
-	assign sumshifted = sum << normcnt;
+	//assign sumshifted = sum << normcnt;
 	
 endmodule
 
