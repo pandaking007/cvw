@@ -58,7 +58,7 @@ for(my $i=0; $i<=$#ARGV; $i++) {
                     for (my $i=0; $i<$len/2; $i++) {
                         $memfilebytes[$address+$i] = substr($instr, $len-2-2*$i, 2);
                     }
-                    print ("address $address $instr\n");
+#                    print ("address $address $instr\n");
 		}
 		if (/Disassembly of section .data:/) { $mode = 1;}
             } elsif ($mode == 1) { # Parse data segment
