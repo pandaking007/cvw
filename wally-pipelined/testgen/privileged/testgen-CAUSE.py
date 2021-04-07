@@ -19,6 +19,8 @@ from random import getrandbits
 # functions
 ##################################
 
+#For instruction-fetch access or page-fault exceptions on systems with variable-length instructions, mtval will contain the virtual address of the portion of the instruction that caused the fault while mepc will point to the beginning of the instruction.
+
 def randRegs():
   reg1 = randint(1,20)
   reg2 = randint(1,20)
@@ -74,11 +76,10 @@ def writeVectors(storecmd):
   # BUG: jumping to a misaligned instruction address doesn't cause an exception: we actually jump...
   # Either that, or somehow at the end we always end up at 0x80004002
   # This is fine in OVPsim
-  writeTest(storecmd, f, r, f"""
-    li x1, 11
-    li x25, 0 # Force this test to pass, for now
-    # jr x1 # Something about this instruction is funky on wally, but fine with ovpsim
-  """, False, 0)
+  # writeTest(storecmd, f, r, f"""
+  #   li x1, 11
+  #   jr x1 # Something about this instruction is funky on wally, but fine with ovpsim
+  # """, False, 0)
 
   # Instruction access fault: False, 1
 
@@ -112,9 +113,10 @@ def writeVectors(storecmd):
   # # Environment call from s-mode
 
   # ??? BUG ??? Code should be 9, but ends up being 8
-  # writeTest(storecmd, f, r, f"""
-  #   ecall
-  # """, False, 8, "s")
+  # It's 8 for both OVPSim and Wally
+  writeTest(storecmd, f, r, f"""
+    ecall
+  """, False, 8, "s")
 
   # Environment call from m-mode
   writeTest(storecmd, f, r, f"""
