@@ -15,13 +15,13 @@
 //    normalize Normalization shifter
 //    round     Rounding of result
 //    exception Handles exceptional cases
-//    bypass    Handles bypass of result to X or Z inputs
+//    bypass    Handles bypass of result to ReadData1E or ReadData3E inputs
 //    sign      One bit sign handling block 
 //    special   Catch special cases (inputs = 0  / infinity /  etc.) 
 //
-//   The FMAC computes W=X*Y+Z, rounded with the mode specified by
+//   The FMAC computes FmaResultM=ReadData1E*ReadData2E+ReadData3E, rounded with the mode specified by
 //   RN, RZ, RM, or RP.  The result is optionally bypassed back to
-//   the X or Z inputs for use on the next cycle.  In addition,  four signals
+//   the ReadData1E or ReadData3E inputs for use on the next cycle.  In addition,  four signals
 //   are produced: trap, overflow, underflow, and inexact.  Trap indicates
 //   an infinity, NaN, or denormalized number to be handled in software;
 //   the other three signals are IEEE flags.
@@ -29,29 +29,17 @@
 /////////////////////////////////////////////////////////////////////////////
 
 /////////////////////////////////////////////////////////////////////////////
-module fmac(x, y, z, rn, rz, rp, rm,
-			earlyres, earlyressel, bypsel, bypplus1, byppostnorm, 
-			w, wbypass, invalid, overflow, underflow, inexact);
+module fma(ReadData1E, ReadData2E, ReadData3E, FrmE,
+			FmaResultM, FmaFlagsM, aligncnt);
 /////////////////////////////////////////////////////////////////////////////
  
-	input 		[63:0]		x;			// input X from reg file
-	input		[63:0]		y;				// input Y  
-	input 		[63:0]		z;          	// input Z from reg file 
-	input 			 		rn;          	// Round to Nearest
-	input 					rz;           	// Round toward zero
-	input 					rm;          	// Round toward minus infinity
-	input 					rp;          	// Round toward plus infinity
-	input 		[63:0]		earlyres;    	// Early result from other FP logic
-	input 					earlyressel;	// Select early result, not W 
-	input 		[1:0]		bypsel;     	// Select W bypass to X, or z 
-	input 					bypplus1;    	// Add one in bypass
-	input 					byppostnorm;	// postnormalize in bypass
-	output 		[63:0]		w;           	// output W=X*Y+Z
-	output 		[63:0]		wbypass;     	// prerounded output W=X*Y+Z for bypass
-	output 					invalid;    	// Result is invalid 
-	output					overflow;		// Result overflowed 
-	output					underflow;   	// Result underflowed
-	output 					inexact;     	// Result is not an exact number 
+	input 		[63:0]		ReadData1E;		// input 1
+	input		[63:0]		ReadData2E;     // input 2 
+	input 		[63:0]		ReadData3E;     // input 3
+	input 		[2:0]	 	FrmE;          	// Rounding mode
+	output 		[63:0]		FmaResultM;     // output FmaResultM=ReadData1E*ReadData2E+ReadData3E
+	output 		[4:0]		FmaFlagsM;    	// status flags
+	output 		[12:0]		aligncnt;    	// status flags
 
 // Internal nodes
  
@@ -60,12 +48,12 @@ module fmac(x, y, z, rn, rz, rp, rm,
 	logic 		[163:0]		t;				// output of alignment shifter
 	logic 		[163:0]		sum;			// output of carry prop adder
 	logic 		[53:0]		v; 				// normalized sum, R, S bits
-	logic 		[12:0]		aligncnt; 		// shift count for alignment
+//	logic 		[12:0]		aligncnt; 		// shift count for alignment
 	logic 		[8:0]		normcnt; 		// shift count for normalizer
 	logic 		[12:0]		ae; 		// multiplier expoent
 	logic 					bs;				// sticky bit of addend
 	logic 					ps;				// sticky bit of product
-	logic 					killprod; 		// Z >> product
+	logic 					killprod; 		// ReadData3E >> product
 	logic 					negsum; 		// negate sum
 	logic 					invz; 			// invert addend
 	logic 					selsum1; 		// select +1 mode of sum
@@ -73,7 +61,7 @@ module fmac(x, y, z, rn, rz, rp, rm,
 	logic 					negsum1; 		// sum +1 < 0
 	logic 					sumzero; 		// sum = 0
 	logic 					infinity; 		// generate infinity on overflow
-	logic 					prodof; 		// X*Y out of range
+	logic 					prodof; 		// ReadData1E*ReadData2E out of range
 	logic 					sumof;			// result out of range
 	logic					xzero;
 	logic					yzero;
@@ -101,6 +89,9 @@ module fmac(x, y, z, rn, rz, rp, rm,
 	logic			[8:0]		sumshift;
 	logic					sumshiftzero;
 	logic			[12:0]		de0;
+	logic					isAdd;
+
+	assign isAdd = 1;
 
 
 
@@ -117,16 +108,16 @@ module fmac(x, y, z, rn, rz, rp, rm,
 
 //   Instantiate fraction datapath
 
-	multiply		multiply(.xman(x[51:0]), .yman(y[51:0]), .*);
-	align			align(.zman(z[51:0]),.*);
+	multiply		multiply(.xman(ReadData1E[51:0]), .yman(ReadData2E[51:0]), .*);
+	align			align(.zman(ReadData3E[51:0]),.*);
 	add				add(.*);
 	lza				lza(.*);
-	normalize		normalize(.zexp(z[62:52]),.*); 
-	round			round(.xman(x[51:0]), .yman(y[51:0]),.zman(z[51:0]), .wman(w[51:0]),.wsign(w[63]),.*);
+	normalize		normalize(.xexp(ReadData1E[62:52]),.yexp(ReadData2E[62:52]),.zexp(ReadData3E[62:52]),.*); 
+	round			round(.xman(ReadData1E[51:0]), .yman(ReadData2E[51:0]),.zman(ReadData3E[51:0]), .wman(FmaResultM[51:0]),.wsign(FmaResultM[63]),.*);
 
 // Instantiate exponent datapath
 
-	expgen			expgen(.xexp(x[62:52]),.yexp(y[62:52]),.zexp(z[62:52]),.wexp(w[62:52]),.*);
+	expgen			expgen(.xexp(ReadData1E[62:52]),.yexp(ReadData2E[62:52]),.zexp(ReadData3E[62:52]),.wexp(FmaResultM[62:52]),.*);
 // Instantiate special case detection across datapath & exponent path 
 
 	special			special(.*);
@@ -134,8 +125,8 @@ module fmac(x, y, z, rn, rz, rp, rm,
 
 // Instantiate control logic
  
-sign				sign(.xsign(x[63]),.ysign(y[63]),.zsign(z[63]),.wsign(w[63]),.*); 
-flag				flag(.zsign(z[63]),.vbits(v[1:0]),.*); 
+sign				sign(.xsign(ReadData1E[63]),.ysign(ReadData2E[63]),.zsign(ReadData3E[63]),.wsign(FmaResultM[63]),.*); 
+flag				flag(.zsign(ReadData3E[63]),.vbits(v[1:0]),.*); 
 
 endmodule
 
