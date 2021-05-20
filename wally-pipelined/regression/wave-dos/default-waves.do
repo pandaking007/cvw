@@ -1,5 +1,4 @@
 # default-waves.do
-
 restart -f
 delete wave /*
 view wave
@@ -49,8 +48,6 @@ add wave /testbench/dut/hart/ieu/dp/RegWriteW
 add wave -hex /testbench/dut/hart/ieu/dp/ResultW
 add wave -hex /testbench/dut/hart/ieu/dp/RdW
 add wave -divider
-#add ww
-add wave -hex -r /testbench/*
 
 # appearance
 TreeUpdate [SetDefaultTree]
