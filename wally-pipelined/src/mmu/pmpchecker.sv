@@ -27,6 +27,7 @@
 ///////////////////////////////////////////
 
 `include "wally-config.vh"
+`include "wally-constants.vh"
 
 module pmpchecker (
   input  logic             clk, reset,
@@ -34,9 +35,6 @@ module pmpchecker (
   input  logic [31:0]      HADDR,
 
   input  logic [1:0]       PrivilegeModeW,
-
-  input  logic [1:0]       STATUS_MPP,
-  input  logic             STATUS_MPRV,
 
   input  logic [63:0]      PMPCFG01_REGW, PMPCFG23_REGW,
 
