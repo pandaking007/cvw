@@ -28,8 +28,6 @@
 // OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ///////////////////////////////////////////
 
-`include "wally-config.vh"
-
 // Virtual Memory Constants
 `define VPN_SEGMENT_BITS (`XLEN == 32 ? 10 : 9)
 `define VPN_BITS (`XLEN==32 ? (2*`VPN_SEGMENT_BITS) : (4*`VPN_SEGMENT_BITS))
@@ -44,7 +42,6 @@
 `define SV32 1
 `define SV39 8
 `define SV48 9
-
 
 // constants defining different privilege modes
 // defined in Table 1.1 of the privileged spec
