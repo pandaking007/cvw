@@ -1,5 +1,5 @@
 ///////////////////////////////////////////
-// tlb_ram.sv
+// tlbram.sv
 //
 // Written: jtorrey@hmc.edu & tfleming@hmc.edu 16 February 2021
 // Modified:
@@ -26,7 +26,6 @@
 ///////////////////////////////////////////
 
 `include "wally-config.vh"
-`include "wally-constants.vh"
 
 module tlbram #(parameter ENTRY_BITS = 3) (
   input logic                       clk, reset,
@@ -36,18 +35,14 @@ module tlbram #(parameter ENTRY_BITS = 3) (
   input logic                       TLBWrite,
   input logic [2**ENTRY_BITS-1:0]   WriteLines,
 
-  output [`PPN_BITS-1:0]  PhysicalPageNumber,
-  output [7:0]            PTEAccessBits
+  output logic [`PPN_BITS-1:0]      PhysicalPageNumber,
+  output logic [7:0]                PTEAccessBits
 );
 
   localparam NENTRIES = 2**ENTRY_BITS;
 
   logic [`XLEN-1:0] ram [0:NENTRIES-1];
   logic [`XLEN-1:0] PageTableEntry;
-
-  logic [NENTRIES-1:0] RAMEntryWrite;
-
-  decoder #(ENTRY_BITS) tlb_ram_decoder(WriteIndex, RAMEntryWrite);
 
   // Generate a flop for every entry in the RAM
   generate

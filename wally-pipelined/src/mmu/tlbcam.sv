@@ -1,5 +1,5 @@
 ///////////////////////////////////////////
-// tlb_cam.sv
+// tlbcam.sv
 //
 // Written: jtorrey@hmc.edu 16 February 2021
 // Modified: kmacsaigoren@hmc.edu 1 June 2021
@@ -26,9 +26,9 @@
 // OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ///////////////////////////////////////////
 
-`include "wally-constants.vh"
+`include "wally-config.vh"
 
-module tlb_cam #(parameter ENTRY_BITS = 3,
+module tlbcam #(parameter ENTRY_BITS = 3,
                  parameter KEY_BITS   = 20,
                  parameter SEGMENT_BITS = 10) (
   input logic                     clk, reset,
@@ -46,12 +46,9 @@ module tlb_cam #(parameter ENTRY_BITS = 3,
 
   localparam NENTRIES = 2**ENTRY_BITS;
 
-  logic [NENTRIES-1:0] CAMLineWrite;
+
   logic [1:0] PageTypeList [0:NENTRIES-1];
   logic [NENTRIES-1:0] Matches;
-
-  // Determine which CAM line should be written, based on a binary index
-  decoder #(ENTRY_BITS) decoder(WriteIndex, CAMLineWrite);
 
   // Create NENTRIES CAM lines, each of which will independently consider
   // whether the requested virtual address is a match. Each line stores the
@@ -61,8 +58,8 @@ module tlb_cam #(parameter ENTRY_BITS = 3,
   generate
     genvar i;
     for (i = 0; i < NENTRIES; i++) begin
-      cam_line #(KEY_BITS, HIGH_SEGMENT_BITS) cam_line(
-        .CAMLineWrite(CAMLineWrite[i] && TLBWrite),
+      camline #(KEY_BITS, SEGMENT_BITS) camline(
+        .CAMLineWrite(WriteLines[i] && TLBWrite),
         .PageType(PageTypeList[i]),
         .Match(Matches[i]),
         .*);

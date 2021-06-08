@@ -1,5 +1,5 @@
 ///////////////////////////////////////////
-// tlb_lru.sv
+// tlblru.sv
 //
 // Written: tfleming@hmc.edu & jtorrey@hmc.edu 16 February 2021
 // Modified:
@@ -24,13 +24,15 @@
 // OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ///////////////////////////////////////////
 
-module tlb_lru #(parameter ENTRY_BITS = 3) (
-  input                   clk, reset,
-  input                   TLBWrite,
-  input                   TLBFlush,
-  input  [ENTRY_BITS-1:0] VPNIndex,
-  input                   CAMHit,
-  output [ENTRY_BITS-1:0] WriteIndex
+module tlblru #(parameter ENTRY_BITS = 3) (
+  input logic                     clk, reset,
+  input logic                     TLBWrite,
+  input logic                     TLBFlush,
+  input logic [ENTRY_BITS-1:0]    VPNIndex,
+  input logic                     CAMHit,
+  input logic [2**ENTRY_BITS-1:0] WriteLines, 
+
+  output logic [ENTRY_BITS-1:0]   WriteIndex
 );
 
   localparam NENTRIES = 2**ENTRY_BITS;
@@ -39,21 +41,19 @@ module tlb_lru #(parameter ENTRY_BITS = 3) (
   logic [NENTRIES-1:0] RUBits, RUBitsNext, RUBitsAccessed;
 
   // One-hot encodings of which line is being accessed
-  logic [NENTRIES-1:0] ReadLineOneHot, WriteLineOneHot, AccessLineOneHot;
+  logic [NENTRIES-1:0] ReadLineOneHot, AccessLineOneHot;
   
   // High if the next access causes all RU bits to be 1
   logic                AllUsed;
 
   // Convert indices to one-hot encodings
-  decoder #(ENTRY_BITS) read_decoder(VPNIndex, ReadLineOneHot);
-  // *** should output writelineonehot so we don't have to decode WriteIndex outside
-  decoder #(ENTRY_BITS) write_decoder(WriteIndex, WriteLineOneHot);
+  decoder #(ENTRY_BITS) readdecoder(VPNIndex, ReadLineOneHot);
 
   // Find the first line not recently used
-  priority_encoder #(ENTRY_BITS) first_nru(~RUBits, WriteIndex);
+  priorityencoder #(ENTRY_BITS) firstnru(~RUBits, WriteIndex);
 
   // Access either the hit line or written line
-  assign AccessLineOneHot = (TLBWrite) ? WriteLineOneHot : ReadLineOneHot;
+  assign AccessLineOneHot = (TLBWrite) ? WriteLines : ReadLineOneHot;
 
   // Raise the bit of the recently accessed line
   assign RUBitsAccessed = AccessLineOneHot | RUBits;
@@ -63,7 +63,7 @@ module tlb_lru #(parameter ENTRY_BITS = 3) (
   assign RUBitsNext = (AllUsed) ? AccessLineOneHot : RUBitsAccessed;
 
   // Update LRU state on any TLB hit or write
-  flopenrc #(NENTRIES) lru_state(clk, reset, TLBFlush, (CAMHit || TLBWrite),
+  flopenrc #(NENTRIES) lrustate(clk, reset, TLBFlush, (CAMHit || TLBWrite),
     RUBitsNext, RUBits);
 
 endmodule

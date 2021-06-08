@@ -1,10 +1,10 @@
 ///////////////////////////////////////////
 // icache.sv
 //
-// Written: jaallen@g.hmc.edu 2021-03-02
+// Written: ross1728@gmail.com June 04, 2021
 // Modified: 
 //
-// Purpose: Cache instructions for the ifu so it can access memory less often, saving cycles
+// Purpose: I Cache controller
 // 
 // A component of the Wally configurable RISC-V project.
 // 
@@ -25,62 +25,7 @@
 
 `include "wally-config.vh"
 
-module icache(
-  // Basic pipeline stuff
-  input logic 		   clk, reset,
-  input logic 		   StallF, StallD,
-  input logic 		   FlushD,
-  input logic [`XLEN-1:0]  PCNextF,
-  input logic [`XLEN-1:0]  PCPF,	      
-  // Data read in from the ebu unit
-  input logic [`XLEN-1:0]  InstrInF,
-  input logic 		   InstrAckF,
-  // Read requested from the ebu unit
-  output logic [`XLEN-1:0] InstrPAdrF,
-  output logic 		   InstrReadF,
-  // High if the instruction currently in the fetch stage is compressed
-  output logic 		   CompressedF,
-  // High if the icache is requesting a stall
-  output logic 		   ICacheStallF,
-  // The raw (not decompressed) instruction that was requested
-  // If this instruction is compressed, upper 16 bits may be the next 16 bits or may be zeros
-  output logic [31:0] 	   InstrRawD
-);
-
-    // Configuration parameters
-    // TODO Move these to a config file
-    localparam integer ICACHELINESIZE = 256;
-    localparam integer ICACHENUMLINES = 512;
-
-    // Input signals to cache memory
-    logic                       FlushMem;
-    logic                       ICacheMemWriteEnable;
-    logic [ICACHELINESIZE-1:0]  ICacheMemWriteData;
-    logic                       EndFetchState;
-    logic [`XLEN-1:0]           PCTagF, PCNextIndexF;  
-    // Output signals from cache memory
-    logic [31:0]   ICacheMemReadData;
-    logic               ICacheMemReadValid;
-  logic 		ICacheReadEn;
-  
-  rodirectmappedmemre #(.LINESIZE(ICACHELINESIZE), .NUMLINES(ICACHENUMLINES), .WORDSIZE(`XLEN)) 
-  cachemem(
-        .*,
-        // Stall it if the pipeline is stalled, unless we're stalling it and we're ending our stall
-        .flush(FlushMem),
-        .WriteEnable(ICacheMemWriteEnable),
-        .WriteLine(ICacheMemWriteData),
-        .DataWord(ICacheMemReadData),
-        .DataValid(ICacheMemReadValid)
-    );
-
-    icachecontroller #(.LINESIZE(ICACHELINESIZE)) controller(.*);
-
-    // For now, assume no writes to executable memory
-    assign FlushMem = 1'b0;
-endmodule
-
-module icachecontroller #(parameter LINESIZE = 256) (
+module ICacheCntrl #(parameter BLOCKLEN = 256) (
     // Inputs from pipeline
     input logic 		clk, reset,
     input logic 		StallF, StallD,
@@ -100,7 +45,7 @@ module icachecontroller #(parameter LINESIZE = 256) (
     output logic 		ICacheReadEn,
     // Load data into the cache
     output logic 		ICacheMemWriteEnable,
-    output logic [LINESIZE-1:0] ICacheMemWriteData,
+    output logic [BLOCKLEN-1:0] ICacheMemWriteData,
 
     // Outputs to rest of ifu
     // High if the instruction in the fetch stage is compressed
@@ -169,10 +114,10 @@ module icachecontroller #(parameter LINESIZE = 256) (
   localparam AHBOFFETWIDTH = $clog2(AHBByteLength);
   
   
-  localparam BlockByteLength = LINESIZE / 8;
+  localparam BlockByteLength = BLOCKLEN / 8;
   localparam OFFSETWIDTH = $clog2(BlockByteLength);
   
-  localparam WORDSPERLINE = LINESIZE/`XLEN;
+  localparam WORDSPERLINE = BLOCKLEN/`XLEN;
   localparam LOGWPL = $clog2(WORDSPERLINE);
 
   logic [4:0] 		     CurrState, NextState;
@@ -195,17 +140,8 @@ module icachecontroller #(parameter LINESIZE = 256) (
   logic [31:0] 		     FinalInstrRawF;
 
   logic [15:0] 		     SpillDataBlock0;
-
-  logic 		     FlushDLastCyclen;
   
-    // Happy path signals
-  logic [31:0] 		     AlignedInstrRawD;
-  
-    //logic [31:0]    AlignedInstrRawF, AlignedInstrRawD;
-    //logic           FlushDLastCycleN;
-    //logic           PCPMisalignedF;
   localparam [31:0]  	     NOP = 32'h13;
-  //logic [`XLEN-1:0] 	     PCPF;
 
   logic 		     reset_q;
   logic [1:0] 		     PCMux_q;
@@ -514,13 +450,6 @@ module icachecontroller #(parameter LINESIZE = 256) (
 		      .d(reset),
 		      .q(reset_q));
   
-  flopenl #(32) AlignedInstrRawDFlop(clk, reset | reset_q, ~StallD, FinalInstrRawF, NOP, AlignedInstrRawD);
-  // cannot have this mux as it creates a combo loop. 
-    // This flop doesn't stall if StallF is high because we should output a nop
-    // when FlushD happens, even if the pipeline is also stalled.
-    flopr   #(1)  flushDLastCycleFlop(clk, reset, ~FlushD & (FlushDLastCyclen | ~StallF), FlushDLastCyclen);
-  mux2    #(32) InstrRawDMux(AlignedInstrRawD, NOP, ~FlushDLastCyclen, InstrRawD);
-  //assign InstrRawD = AlignedInstrRawD;
-
+  flopenl #(32) AlignedInstrRawDFlop(clk, reset | reset_q, ~StallD, FlushD ? NOP : FinalInstrRawF, NOP, InstrRawD);
   
 endmodule
