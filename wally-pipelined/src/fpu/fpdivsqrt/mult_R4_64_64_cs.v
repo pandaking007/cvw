@@ -16,8 +16,7 @@ module mult64 (x, y, P);
    multiplier p1 (y, x, Sum, Carry);
    //assign Pt = Sum + Carry;
    //assign P = Pt[127:0];
-   // ldf128 cpa (cout, P, Sum, Carry, 1'b0);
-   adder_ip #(128) cpa (Sum, Carry, 1'b0, P, cout);   
+   ldf128 cpa (cout, P, Sum, Carry, 1'b0);   
 
 endmodule // mult64  
 
