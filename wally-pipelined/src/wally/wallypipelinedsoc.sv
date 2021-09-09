@@ -32,26 +32,28 @@
 `include "wally-config.vh"
 
 module wallypipelinedsoc (
-  input  logic             clk, reset, 
+  input logic 		   clk, reset, 
   // AHB Lite Interface
   // inputs from external memory
-  input  logic [`AHBW-1:0] HRDATAEXT,
-  input  logic             HREADYEXT, HRESPEXT,
+  input logic [`AHBW-1:0]  HRDATAEXT,
+  input logic 		   HREADYEXT, HRESPEXT,
+  output logic 		   HSELEXT,
   // outputs to external memory, shared with uncore memory
-  output logic             HCLK, HRESETn,
-  output logic [31:0]      HADDR,
+  output logic 		   HCLK, HRESETn,
+  output logic [31:0] 	   HADDR,
   output logic [`AHBW-1:0] HWDATA,
-  output logic             HWRITE,
-  output logic [2:0]       HSIZE,
-  output logic [2:0]       HBURST,
-  output logic [3:0]       HPROT,
-  output logic [1:0]       HTRANS,
-  output logic             HMASTLOCK,
+  output logic 		   HWRITE,
+  output logic [2:0] 	   HSIZE,
+  output logic [2:0] 	   HBURST,
+  output logic [3:0] 	   HPROT,
+  output logic [1:0] 	   HTRANS,
+  output logic 		   HMASTLOCK,
+  output logic 		   HREADY,
   // I/O Interface
-  input  logic [31:0]      GPIOPinsIn,
-  output logic [31:0]      GPIOPinsOut, GPIOPinsEn,
-  input  logic             UARTSin,
-  output logic             UARTSout
+  input logic [31:0] 	   GPIOPinsIn,
+  output logic [31:0] 	   GPIOPinsOut, GPIOPinsEn,
+  input logic 		   UARTSin,
+  output logic 		   UARTSout
 );
 
   // to instruction memory *** remove later
@@ -59,7 +61,7 @@ module wallypipelinedsoc (
 
   // Uncore signals
   logic [`AHBW-1:0] HRDATA;   // from AHB mux in uncore
-  logic             HREADY, HRESP;
+  //logic             HREADY, HRESP;
   logic [5:0]       HSELRegions;
   logic             InstrAccessFaultF, DataAccessFaultM;
   logic             TimerIntM, SwIntM; // from CLINT
@@ -70,6 +72,8 @@ module wallypipelinedsoc (
   logic             HWRITED;
   logic [15:0]      rd2; // bogus, delete when real multicycle fetch works
   logic [31:0]      InstrF;
+  logic 	    HRESP;
+  
    
   // instantiate processor and memories
   wallypipelinedhart hart(.*);
