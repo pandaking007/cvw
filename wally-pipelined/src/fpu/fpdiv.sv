@@ -61,9 +61,9 @@ module fpdiv (
    logic [4:0] 	      FlagsIn;   	
    logic 	      signResult;      
    
-   logic [63:0]       q1, qm1, qp1, q0, qm0, qp0;
-   logic [63:0]       rega_out, regb_out, regc_out, regd_out;
-   logic [127:0]      regr_out;
+   logic [59:0]       q1, qm1, qp1, q0, qm0, qp0;
+   logic [59:0]       rega_out, regb_out, regc_out, regd_out;
+   logic [119:0]      regr_out;
    logic [2:0] 	      sel_muxa, sel_muxb;
    logic 	      sel_muxr;   
    logic 	      load_rega, load_regb, load_regc, load_regd, load_regr;
