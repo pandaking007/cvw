@@ -60,12 +60,10 @@ module fpdiv (
    logic 	      Invalid;
    logic [4:0] 	      FlagsIn;   	
    logic 	      signResult;      
-   logic 	      convert;
-   logic 	      sub;
    
-   logic [63:0]       q1, qm1, qp1, q0, qm0, qp0;
-   logic [63:0]       rega_out, regb_out, regc_out, regd_out;
-   logic [127:0]      regr_out;
+   logic [59:0]       q1, qm1, qp1, q0, qm0, qp0;
+   logic [59:0]       rega_out, regb_out, regc_out, regd_out;
+   logic [119:0]      regr_out;
    logic [2:0] 	      sel_muxa, sel_muxb;
    logic 	      sel_muxr;   
    logic 	      load_rega, load_regb, load_regc, load_regd, load_regr;
@@ -90,11 +88,11 @@ module fpdiv (
    assign exp2 = {2'b0, Float2[62:52]};
    assign bias = {3'h0, 10'h3FF};
    // Divide exponent
-   assign {exp_cout1, open, exp_diff} = exp1 - exp2 + bias;
+   assign {exp_cout1, open, exp_diff} = {2'b0, exp1} - {2'b0, exp2} + {2'b0, bias};
    
    // Sqrt exponent (check if exponent is odd)
    assign exp_odd = Float1[52] ? 1'b0 : 1'b1;
-   assign {exp_cout2, exp_sqrt} = {1'b0, exp1} + {4'h0, 10'h3ff} + exp_odd;
+   assign {exp_cout2, exp_sqrt} = {1'b0, exp1} + {4'h0, 10'h3ff} + {13'b0, exp_odd};
    // Choose correct exponent
    assign expF = op_type ? exp_sqrt[13:1] : exp_diff;   
    
@@ -105,10 +103,10 @@ module fpdiv (
 		  .load_regr, .load_regs, .P, .op_type, .exp_odd);
    
    // FSM : control divider   
-   fsm control (.clk, .reset, .start, .op_type,
-		.done, .load_rega, .load_regb, .load_regc, .load_regd, 
-		.load_regr, .load_regs, .sel_muxa, .sel_muxb, .sel_muxr, 
-		.divBusy(FDivBusyE));
+   fsm_fpdiv control (.clk, .reset, .start, .op_type,
+		      .done, .load_rega, .load_regb, .load_regc, .load_regd, 
+		      .load_regr, .load_regs, .sel_muxa, .sel_muxb, .sel_muxr, 
+		      .divBusy(FDivBusyE));
    
    // Round the mantissa to a 52-bit value, with the leading one
    // removed. The rounding units also handles special cases and 
