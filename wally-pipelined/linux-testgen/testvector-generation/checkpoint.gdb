@@ -1,4 +1,4 @@
-define createCheckpoint 
+define genCheckpoint 
     # GDB config
     set pagination off
     set logging overwrite on
@@ -11,24 +11,32 @@ define createCheckpoint
     # QEMU Config
     maintenance packet Qqemu.PhyMemMode:1
 
-    # Argument Parsing
-    set $statePath=$arg1
-    set $ramPath=$arg1
-    eval "set $statePath = \"%s/stateGDB.txt\"", $statePath
-    eval "set $ramPath = \"%s/ramGDB.txt\"", $ramPath
-
     # Symbol file
     file ../buildroot-image-output/vmlinux
 
+    # Argument Parsing
+    set $tcpPort=$arg0
+    set $instrCount=$arg1
+    set $statePath=$arg2
+    set $ramPath=$arg3
+    set $checkPC=$arg4
+    set $checkPCoccurences=$arg5
+    eval "set $statePath = \"%s/stateGDB.txt\"", $statePath
+    eval "set $ramPath = \"%s/ramGDB.txt\"", $ramPath
+
+
     # Step over reset vector into actual code
-    stepi 1000
+    stepi 100
     # Set breakpoint for where to stop
     b do_idle
     # Proceed to checkpoint 
-    printf "GDB proceeding to checkpoint at %d instrs\n", $arg0
-    stepi $arg0-1000
+    printf "GDB proceeding to checkpoint at %d instrs\n", $instrCount
+    #stepi $instrCount-1000
+    b *$checkPC
+    ignore 2 $checkPCoccurences
+    c
  
-    printf "Reached checkpoint at %d instrs\n", $arg0
+    printf "Reached checkpoint at %d instrs\n", $instrCount
 
     # Log all registers to a file
     printf "GDB storing state to %s\n", $statePath
