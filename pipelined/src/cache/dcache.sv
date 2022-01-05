@@ -25,71 +25,70 @@
 
 `include "wally-config.vh"
 
-module dcache
+module dcache #(parameter integer LINELEN, 
+				parameter integer NUMLINES, 
+				parameter integer NUMWAYS)
   (input logic clk,
-   input logic 								reset,
-   input logic 								CPUBusy,
+   input logic 				   reset,
+   input logic 				   CPUBusy,
 
    // mmu
-   input logic 								CacheableM,
+   input logic 				   CacheableM,
    // cpu side
-   input logic [1:0] 						LsuRWM,
-   input logic [1:0] 						LsuAtomicM,
-   input logic 								FlushDCacheM,
-   input logic [11:0] 						LsuAdrE, // virtual address, but we only use the lower 12 bits.
-   input logic [`PA_BITS-1:0] 				LsuPAdrM, // physical address
-   input logic [11:0] 						PreLsuPAdrM, // physical or virtual address   
-   input logic [`XLEN-1:0] 					FinalWriteDataM,
-   output logic [`XLEN-1:0] 				ReadDataWordM,
-   output logic 							DCacheCommittedM, 
+   input logic [1:0] 		   LsuRWM,
+   input logic [1:0] 		   LsuAtomicM,
+   input logic 				   FlushDCacheM,
+   input logic [11:0] 		   LsuAdrE, // virtual address, but we only use the lower 12 bits.
+   input logic [`PA_BITS-1:0]  LsuPAdrM, // physical address
+   input logic [11:0] 		   PreLsuPAdrM, // physical or virtual address   
+   input logic [`XLEN-1:0] 	   FinalWriteDataM,
+   output logic [`XLEN-1:0]    ReadDataWordM,
+   output logic 			   DCacheCommittedM, 
 
    // Bus fsm interface
-   input logic 								IgnoreRequest,
-   output logic 							DCacheFetchLine,
-   output logic 							DCacheWriteLine,
+   input logic 				   IgnoreRequest,
+   output logic 			   DCacheFetchLine,
+   output logic 			   DCacheWriteLine,
 
-   input logic 								DCacheBusAck,
-   output logic [`PA_BITS-1:0] 				DCacheBusAdr,
+   input logic 				   DCacheBusAck,
+   output logic [`PA_BITS-1:0] DCacheBusAdr,
 
 
-   input logic [`DCACHE_BLOCKLENINBITS-1:0] DCacheMemWriteData,
-   output logic [`XLEN-1:0] 				ReadDataBlockSetsM [(`DCACHE_BLOCKLENINBITS/`XLEN)-1:0],
+   input logic [LINELEN-1:0]   DCacheMemWriteData,
+   output logic [`XLEN-1:0]    ReadDataLineSetsM [(LINELEN/`XLEN)-1:0],
 
-   output logic 							DCacheStall,
+   output logic 			   DCacheStall,
 
    // to performance counters
-   output logic 							DCacheMiss,
-   output logic 							DCacheAccess
+   output logic 			   DCacheMiss,
+   output logic 			   DCacheAccess
    );
 
-  localparam integer 						BLOCKLEN = `DCACHE_BLOCKLENINBITS;
-  localparam integer 						NUMLINES = `DCACHE_WAYSIZEINBYTES*8/BLOCKLEN;
-  localparam integer 						NUMWAYS = `DCACHE_NUMWAYS;
 
-  localparam integer 						BLOCKBYTELEN = BLOCKLEN/8;
-  localparam integer 						OFFSETLEN = $clog2(BLOCKBYTELEN);
+  localparam integer 						LINEBYTELEN = LINELEN/8;
+  localparam integer 						OFFSETLEN = $clog2(LINEBYTELEN);
   localparam integer 						INDEXLEN = $clog2(NUMLINES);
   localparam integer 						TAGLEN = `PA_BITS - OFFSETLEN - INDEXLEN;
-  localparam integer 						WORDSPERLINE = BLOCKLEN/`XLEN;
+  localparam integer 						WORDSPERLINE = LINELEN/`XLEN;
   localparam integer 						LOGWPL = $clog2(WORDSPERLINE);
   localparam integer 						LOGXLENBYTES = $clog2(`XLEN/8);
 
-  localparam integer 						FlushAdrThreshold   = NUMLINES - 1;
+  localparam integer 						FlushAdrThreshold   = NUMLINES;
 
   logic [1:0] 								SelAdrM;
   logic [INDEXLEN-1:0] 						RAdr;
-  logic [BLOCKLEN-1:0] 						SRAMWriteData;
+  logic [LINELEN-1:0] 						SRAMWriteData;
   logic 									SetValid, ClearValid;
   logic 									SetDirty, ClearDirty;
-  logic [BLOCKLEN-1:0] 						ReadDataLineWayMasked [NUMWAYS-1:0];
+  logic [LINELEN-1:0] 						ReadDataLineWayMasked [NUMWAYS-1:0];
   logic [NUMWAYS-1:0] 						WayHit;
   logic 									CacheHit;
-  logic [BLOCKLEN-1:0] 						ReadDataLineM;
+  logic [LINELEN-1:0] 						ReadDataLineM;
   logic [WORDSPERLINE-1:0] 					SRAMWordEnable;
 
   logic 									SRAMWordWriteEnableM;
-  logic 									SRAMBlockWriteEnableM;
-  logic [NUMWAYS-1:0] 						SRAMBlockWayWriteEnableM;
+  logic 									SRAMLineWriteEnableM;
+  logic [NUMWAYS-1:0] 						SRAMLineWayWriteEnableM;
   logic [NUMWAYS-1:0] 						SRAMWayWriteEnable;
   
 
@@ -104,6 +103,7 @@ module dcache
 
   logic [INDEXLEN-1:0] 						FlushAdr;
   logic [INDEXLEN-1:0] 						FlushAdrP1;
+  logic [INDEXLEN-1:0] 						FlushAdrQ;
   logic 									FlushAdrCntEn;
   logic 									FlushAdrCntRst;
   logic 									FlushAdrFlag;
@@ -127,15 +127,15 @@ module dcache
 			.d2(FlushAdr),
 			.s(SelAdrM),
 			.y(RAdr));
-
-  cacheway #(.NUMLINES(NUMLINES), .BLOCKLEN(BLOCKLEN), .TAGLEN(TAGLEN), 
+  
+  cacheway #(.NUMLINES(NUMLINES), .LINELEN(LINELEN), .TAGLEN(TAGLEN), 
 			 .OFFSETLEN(OFFSETLEN), .INDEXLEN(INDEXLEN))
   MemWay[NUMWAYS-1:0](.clk, .reset, .RAdr,
 					  .PAdr(LsuPAdrM),
 					  .WriteEnable(SRAMWayWriteEnable),
 					  .VDWriteEnable(VDWriteEnableWay),
 					  .WriteWordEnable(SRAMWordEnable),
-					  .TagWriteEnable(SRAMBlockWayWriteEnableM), 
+					  .TagWriteEnable(SRAMLineWayWriteEnableM), 
 					  .WriteData(SRAMWriteData),
 					  .SetValid, .ClearValid, .SetDirty, .ClearDirty, .SelEvict,
 					  .VictimWay, .FlushWay, .SelFlush,
@@ -143,28 +143,26 @@ module dcache
 					  .WayHit, .VictimDirtyWay, .VictimTagWay,
 					  .InvalidateAll(1'b0));
 
-  generate
-    if(NUMWAYS > 1) begin:vict
-      cachereplacementpolicy #(NUMWAYS, INDEXLEN, OFFSETLEN, NUMLINES)
-      cachereplacementpolicy(.clk, .reset,
-							 .WayHit,
-							 .VictimWay,
-							 .LsuPAdrM(LsuPAdrM[INDEXLEN+OFFSETLEN-1:OFFSETLEN]),
-							 .RAdr,
-							 .LRUWriteEn);
-    end else begin:vict
-      assign VictimWay = 1'b1; // one hot.
-    end
-  endgenerate
+  if(NUMWAYS > 1) begin:vict
+    cachereplacementpolicy #(NUMWAYS, INDEXLEN, OFFSETLEN, NUMLINES)
+    cachereplacementpolicy(.clk, .reset,
+              .WayHit,
+              .VictimWay,
+              .LsuPAdrM(LsuPAdrM[INDEXLEN+OFFSETLEN-1:OFFSETLEN]),
+              .RAdr,
+              .LRUWriteEn);
+  end else begin:vict
+    assign VictimWay = 1'b1; // one hot.
+  end
 
   assign CacheHit = | WayHit;
   assign VictimDirty = | VictimDirtyWay;
 
   
-  // ReadDataLineWayMaskedM is a 2d array of cache block len by number of ways.
+  // ReadDataLineWayMaskedM is a 2d array of cache line len by number of ways.
   // Need to OR together each way in a bitwise manner.
   // Final part of the AO Mux.  First is the AND in the cacheway.
-  or_rows #(NUMWAYS, BLOCKLEN) ReadDataAOMux(.a(ReadDataLineWayMasked), .y(ReadDataLineM));
+  or_rows #(NUMWAYS, LINELEN) ReadDataAOMux(.a(ReadDataLineWayMasked), .y(ReadDataLineM));
   or_rows #(NUMWAYS, TAGLEN) VictimTagAOMux(.a(VictimTagWay), .y(VictimTag));  
 
 
@@ -172,15 +170,12 @@ module dcache
   // easily build a variable input mux.
   // *** consider using a limited range shift to do this final muxing.
   genvar index;
-  generate
-    for (index = 0; index < WORDSPERLINE; index++) begin:readdatablocksetsmux
-      assign ReadDataBlockSetsM[index] = ReadDataLineM[((index+1)*`XLEN)-1: (index*`XLEN)];
-    end
-  endgenerate
-
+  for (index = 0; index < WORDSPERLINE; index++)
+    assign ReadDataLineSetsM[index] = ReadDataLineM[((index+1)*`XLEN)-1: (index*`XLEN)];
+ 
   // variable input mux
   
-  assign ReadDataWordM = ReadDataBlockSetsM[LsuPAdrM[LOGWPL + LOGXLENBYTES - 1 : LOGXLENBYTES]];
+  assign ReadDataWordM = ReadDataLineSetsM[LsuPAdrM[LOGWPL + LOGXLENBYTES - 1 : LOGXLENBYTES]];
 
   // Write Path CPU (IEU) side
 
@@ -188,39 +183,46 @@ module dcache
   adrdec(.bin(LsuPAdrM[LOGWPL+LOGXLENBYTES-1:LOGXLENBYTES]),
 		 .decoded(MemPAdrDecodedW));
 
-  assign SRAMWordEnable = SRAMBlockWriteEnableM ? '1 : MemPAdrDecodedW;
+  assign SRAMWordEnable = SRAMLineWriteEnableM ? '1 : MemPAdrDecodedW;
   
-  assign SRAMBlockWayWriteEnableM = SRAMBlockWriteEnableM ? VictimWay : '0;
+  assign SRAMLineWayWriteEnableM = SRAMLineWriteEnableM ? VictimWay : '0;
   
   mux2 #(NUMWAYS) WriteEnableMux(.d0(SRAMWordWriteEnableM ? WayHit : '0),
-								 .d1(SRAMBlockWayWriteEnableM),
-								 .s(SRAMBlockWriteEnableM),
+								 .d1(SRAMLineWayWriteEnableM),
+								 .s(SRAMLineWriteEnableM),
 								 .y(SRAMWayWriteEnable));
 
 
 
-  mux2 #(BLOCKLEN) WriteDataMux(.d0({WORDSPERLINE{FinalWriteDataM}}),
+  mux2 #(LINELEN) WriteDataMux(.d0({WORDSPERLINE{FinalWriteDataM}}),
 								.d1(DCacheMemWriteData),
-								.s(SRAMBlockWriteEnableM),
+								.s(SRAMLineWriteEnableM),
 								.y(SRAMWriteData));
 
   
   mux3 #(`PA_BITS) BaseAdrMux(.d0({LsuPAdrM[`PA_BITS-1:OFFSETLEN], {{OFFSETLEN}{1'b0}}}),
 							  .d1({VictimTag, LsuPAdrM[INDEXLEN+OFFSETLEN-1:OFFSETLEN], {{OFFSETLEN}{1'b0}}}),
-							  .d2({VictimTag, FlushAdr, {{OFFSETLEN}{1'b0}}}),
+							  .d2({VictimTag, FlushAdrQ, {{OFFSETLEN}{1'b0}}}),
 							  .s({SelFlush, SelEvict}),
 							  .y(DCacheBusAdr));
 
 
   // flush address and way generation.
+  // increment on 2nd to last way
   flopenr #(INDEXLEN)
   FlushAdrReg(.clk,
 			  .reset(reset | FlushAdrCntRst),
-			  .en(FlushAdrCntEn & FlushWay[NUMWAYS-1]),
+			  .en(FlushAdrCntEn & FlushWay[NUMWAYS-2]),
 			  .d(FlushAdrP1),
 			  .q(FlushAdr));
   assign FlushAdrP1 = FlushAdr + 1'b1;
 
+  flopenr #(INDEXLEN)
+  FlushAdrQReg(.clk,
+			  .reset(reset | FlushAdrCntRst),
+			  .en(FlushAdrCntEn),
+			  .d(FlushAdr),
+			  .q(FlushAdrQ));
 
   flopenl #(NUMWAYS)
   FlushWayReg(.clk,
@@ -243,7 +245,7 @@ module dcache
  					  .CacheHit, .VictimDirty, .DCacheStall, .DCacheCommittedM, 
 					  .DCacheMiss, .DCacheAccess, .SelAdrM, .SetValid, 
 					  .ClearValid, .SetDirty, .ClearDirty, .SRAMWordWriteEnableM,
-					  .SRAMBlockWriteEnableM, .SelEvict, .SelFlush,
+					  .SRAMLineWriteEnableM, .SelEvict, .SelFlush,
 					  .FlushAdrCntEn, .FlushWayCntEn, .FlushAdrCntRst,
 					  .FlushWayCntRst, .FlushAdrFlag, .FlushDCacheM, 
 					  .VDWriteEnable, .LRUWriteEn);
