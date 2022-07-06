@@ -28,7 +28,7 @@
 //   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE 
 //   OR OTHER DEALINGS IN THE SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////////////////////
-
+/*
 `include "wally-config.vh"
 
 module clint (
@@ -258,3 +258,4 @@ module graytobinary #(parameter N = `XLEN) (
       assign b[i] = g[i] ^ b[i+1];
     end
 endmodule
+*/
