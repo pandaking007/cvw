@@ -30,6 +30,7 @@
 //   OR OTHER DEALINGS IN THE SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
+/*
 `include "wally-config.vh"
 
 module uart (
@@ -103,3 +104,4 @@ module uart (
 
 endmodule
 
+*/

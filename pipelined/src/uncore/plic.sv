@@ -35,6 +35,7 @@
 //   OR OTHER DEALINGS IN THE SOFTWARE.
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
+/*
 `include "wally-config.vh"
 
 `define N `PLIC_NUM_SRC
@@ -257,3 +258,4 @@ module plic (
   assign SExtInt = |(threshMask[1] & priorities_with_irqs[1]);
 endmodule
 
+*/
