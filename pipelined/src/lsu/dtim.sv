@@ -31,35 +31,24 @@
 
 module dtim(
   input logic               clk, reset,
-  input logic               CPUBusy,
   input logic [1:0]         LSURWM,
-  input logic [`XLEN-1:0]   IEUAdrM,
   input logic [`XLEN-1:0]   IEUAdrE,
   input logic               TrapM, 
   input logic [`LLEN-1:0]   WriteDataM,
   input logic [`LLEN/8-1:0] ByteMaskM,
   input logic               Cacheable,
-  output logic [`LLEN-1:0]  ReadDataWordM,
-  output logic              BusStall,
-  output logic              LSUBusWrite,
-  output logic              LSUBusRead,
-  output logic              BusCommittedM,
-  output logic              DCacheStallM,
-  output logic              DCacheCommittedM,
-  output logic              DCacheMiss,
-  output logic              DCacheAccess);
-  
-  simpleram #(.BASE(`RAM_BASE), .RANGE(`RAM_RANGE)) ram (
-      .clk, .ByteMask(ByteMaskM),
-      .a(CPUBusy | LSURWM[0] | reset ? IEUAdrM[31:0] : IEUAdrE[31:0]), // move mux out; this shouldn't be needed when stails are handled differently ***
-      .we(LSURWM[0] & Cacheable & ~TrapM),  // have to ignore write if Trap.
-      .wd(WriteDataM), .rd(ReadDataWordM));
+  output logic [`LLEN-1:0]  ReadDataWordM
+);
 
-  // since we have a local memory the bus connections are all disabled.
-  // There are no peripherals supported.
-  assign {BusStall, LSUBusWrite, LSUBusRead, BusCommittedM} = '0;   
-  assign {DCacheStallM, DCacheCommittedM} = '0;
-  assign {DCacheMiss, DCacheAccess} = '0;
+  logic we;
+ 
+//  localparam ADDR_WDITH = $clog2(`TIM_RAM_RANGE/8);  // *** replace with tihs when  defined
+  localparam ADDR_WDITH = $clog2(`UNCORE_RAM_RANGE/8); // *** this is the wrong size
+  localparam OFFSET = $clog2(`LLEN/8);
 
+  assign we = LSURWM[0] & Cacheable & ~TrapM;  // have to ignore write if Trap.
+
+  bram1p1rw #(`LLEN/8, 8, ADDR_WDITH) 
+    ram(.clk, .we, .bwe(ByteMaskM), .addr(IEUAdrE[ADDR_WDITH+OFFSET-1:OFFSET]), .dout(ReadDataWordM), .din(WriteDataM));
 endmodule  
   
