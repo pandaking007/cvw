@@ -4,7 +4,7 @@
 // Written: Ross Thompson ross1728@gmail.com December 29, 2021
 // Modified: 
 //
-// Purpose: Load/Store Unit's interface to BUS
+// Purpose: Load/Store Unit's interface to BUS for cacheless system
 // 
 // A component of the Wally configurable RISC-V project.
 // 
