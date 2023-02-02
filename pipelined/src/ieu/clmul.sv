@@ -5,7 +5,7 @@
 // Created: 1 February 2023
 // Modified: 
 //
-// Purpose: RISC-V single bit manipulation unit (ZBS instructions)
+// Purpose: Carry-Less multiplication top-level unit
 //
 // Documentation: RISC-V System on Chip Design Chapter ***
 // 
