@@ -42,7 +42,7 @@ module aes64d(
    
    mux2 #(64) mixcolmux(SboxOut, rs1, aes64im, MixcolIn);
    
-   // Apply inverse mixword to sbox outputs
+   // Apply inverse MixColumns to sbox outputs
    aesinvmixcolumns32 invmw0(MixcolIn[31:0], MixcolOut[31:0]);
    aesinvmixcolumns32 invmw1(MixcolIn[63:32], MixcolOut[63:32]);
    
